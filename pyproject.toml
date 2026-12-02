@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 bonterra-reset = "emergency_assistance.cli:reset_main"
 bonterra-serve = "emergency_assistance.cli:serve_main"
+bonterra-demo = "emergency_assistance.demo:main"
 
 [dependency-groups]
 dev = [

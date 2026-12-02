@@ -1,4 +1,4 @@
-"""CLI entry points for database reset/seed and MCP server startup."""
+"""CLI entry points for database reset/seed and MCP stdio server startup."""
 
 from __future__ import annotations
 
@@ -11,12 +11,13 @@ from emergency_assistance.db import (
     reset_database,
     verify_database_ready,
 )
+from emergency_assistance.server import create_mcp_server
 
 logger = logging.getLogger(__name__)
 
 
 def configure_logging() -> None:
-    """Route all application logs exclusively to stderr so stdout stays clean for MCP."""
+    """Route all application and SDK logs exclusively to stderr so stdout stays pure JSON-RPC."""
     logging.basicConfig(
         level=logging.INFO,
         stream=sys.stderr,
@@ -37,7 +38,7 @@ def reset_main() -> None:
 
 
 def serve_main() -> None:
-    """Verify database readiness and launch the stdio MCP server (wired in T4)."""
+    """Verify database readiness and launch the stdio MCP server."""
     configure_logging()
     db_path = get_db_path()
     try:
@@ -46,8 +47,10 @@ def serve_main() -> None:
         logger.error("%s", exc)
         sys.exit(1)
 
-    logger.error(
-        "Database at %s is initialized, but MCP server wiring is pending T4.",
-        db_path,
-    )
-    sys.exit(1)
+    logger.info("Starting Emergency Assistance MCP stdio server using database at %s", db_path)
+    server = create_mcp_server(db_path)
+    server.run(transport="stdio")
+
+
+if __name__ == "__main__":
+    serve_main()
