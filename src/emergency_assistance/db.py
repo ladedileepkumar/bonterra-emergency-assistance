@@ -139,7 +139,7 @@ def get_db_path(explicit_path: str | Path | None = None) -> Path:
 
 
 def connect(db_path: Path, *, create_if_missing: bool = False) -> sqlite3.Connection:
-    """Open a SQLite connection with explicit transactions, WAL, busy_timeout, and FKs."""
+    """Open a SQLite connection with explicit transactions, busy_timeout, and FKs."""
     if not create_if_missing and not db_path.is_file():
         raise DatabaseNotInitializedError(
             f"Database file not found at '{db_path}'. "
@@ -155,7 +155,6 @@ def connect(db_path: Path, *, create_if_missing: bool = False) -> sqlite3.Connec
     try:
         conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS}")
         conn.execute("PRAGMA foreign_keys = ON")
-        conn.execute("PRAGMA journal_mode = WAL")
     except Exception:
         conn.close()
         raise
@@ -189,9 +188,7 @@ def verify_database_ready(db_path: Path) -> None:
 
     try:
         with closing(connect(db_path, create_if_missing=False)) as conn:
-            rows = conn.execute(
-                "SELECT name FROM sqlite_master WHERE type = 'table'"
-            ).fetchall()
+            rows = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
             existing_tables = {str(row["name"]) for row in rows}
             missing = sorted(REQUIRED_TABLES - existing_tables)
             if missing:
@@ -221,38 +218,40 @@ def verify_database_ready(db_path: Path) -> None:
 def reset_database(db_path: Path) -> SeedSummary:
     """Drop and recreate all tables and insert deterministic synthetic seed data."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    with closing(connect(db_path, create_if_missing=True)) as conn, immediate_transaction(conn):
-        conn.execute("DROP TABLE IF EXISTS assistance_requests")
-        conn.execute("DROP TABLE IF EXISTS funds")
-        conn.execute("DROP TABLE IF EXISTS participants")
-        conn.execute("DROP TABLE IF EXISTS staff_users")
-        conn.execute("DROP TABLE IF EXISTS nonprofits")
+    with closing(connect(db_path, create_if_missing=True)) as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
+        with immediate_transaction(conn):
+            conn.execute("DROP TABLE IF EXISTS assistance_requests")
+            conn.execute("DROP TABLE IF EXISTS funds")
+            conn.execute("DROP TABLE IF EXISTS participants")
+            conn.execute("DROP TABLE IF EXISTS staff_users")
+            conn.execute("DROP TABLE IF EXISTS nonprofits")
 
-        for statement in SCHEMA_DDL.strip().split(";"):
-            sql = statement.strip()
-            if sql:
-                conn.execute(sql)
+            for statement in SCHEMA_DDL.strip().split(";"):
+                sql = statement.strip()
+                if sql:
+                    conn.execute(sql)
 
-        conn.executemany(
-            "INSERT INTO nonprofits (id, name) VALUES (?, ?)",
-            SEED_NONPROFITS,
-        )
-        conn.executemany(
-            "INSERT INTO staff_users (id, nonprofit_id, name, role) VALUES (?, ?, ?, ?)",
-            SEED_STAFF_USERS,
-        )
-        conn.executemany(
-            "INSERT INTO participants (id, nonprofit_id, name) VALUES (?, ?, ?)",
-            SEED_PARTICIPANTS,
-        )
-        conn.executemany(
-            """
+            conn.executemany(
+                "INSERT INTO nonprofits (id, name) VALUES (?, ?)",
+                SEED_NONPROFITS,
+            )
+            conn.executemany(
+                "INSERT INTO staff_users (id, nonprofit_id, name, role) VALUES (?, ?, ?, ?)",
+                SEED_STAFF_USERS,
+            )
+            conn.executemany(
+                "INSERT INTO participants (id, nonprofit_id, name) VALUES (?, ?, ?)",
+                SEED_PARTICIPANTS,
+            )
+            conn.executemany(
+                """
                 INSERT INTO funds (
                     id, nonprofit_id, name, allocated_cents, committed_cents, paid_cents
                 ) VALUES (?, ?, ?, ?, ?, ?)
                 """,
-            SEED_FUNDS,
-        )
+                SEED_FUNDS,
+            )
 
     summary = SeedSummary(
         db_path=db_path,
