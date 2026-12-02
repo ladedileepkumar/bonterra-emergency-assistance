@@ -232,8 +232,31 @@ In production over Streamable HTTP, the MCP server operates as an **OAuth 2.1 Re
 ## 10. Revisions
 
 | Date | Change Summary | Reason |
-| --- | --- | --- |
-| *(None yet — initial pre-implementation specification)* | — | — |
+| :--- | :--- | :--- |
+| 2026-12-03 | Moved `PRAGMA journal_mode = WAL` from `db.connect()` into `db.reset_database()`. | WAL mode persists in the SQLite database header once enabled; removing it from `connect()` ensures read-only operations and `verify_database_ready()` never issue a journal-mode write. |
+| 2026-12-03 | Added `bonterra-demo` CLI entry point (`emergency_assistance.demo:main`) in `pyproject.toml`. | Provides a single-command, reproducible MCP `stdio` client demonstration across all three fixture roles without requiring an LLM. |
+
+---
+
+## 11. Requirement-to-Implementation-to-Test Traceability
+
+*Verified on 2026-12-03: `uv run pytest -v` (`40 passed in 19.57s`), `uv run bonterra-demo` (end-to-end pass), `uv run ruff check .` (0 errors), `uv run basedpyright` (0 errors). No checks were skipped or left unrun.*
+
+| Req ID | Implementation | Automated Tests | Result |
+| :--- | :--- | :--- | :--- |
+| **REQ-01** | `service.py`: `list_participants`, `list_funds`, `get_funding_summary`, `list_assistance_requests`, `get_assistance_request`; `server.py` tools | `test_service.py::test_ac01_happy_path_and_funding_calculations`, `test_ac06_*`, `test_mcp_e2e.py::test_ac10_*` | Pass |
+| **REQ-02** | `service.py`: `create_assistance_request`; `server.py`: `create_assistance_request` | `test_service.py::test_ac01_happy_path_and_funding_calculations`, `test_ac06_*`, `test_mcp_e2e.py::test_ac10_*` | Pass |
+| **REQ-03** | No update/delete service methods or MCP tools registered (`server.py` exposes 9 tools only) | `test_mcp_e2e.py::test_ac10_mcp_stdio_discovery_lifecycle_and_annotations` (exact 9-tool set) | Pass |
+| **REQ-04** | `service.py`: `approve_assistance_request` (`BEGIN IMMEDIATE` + guarded fund `UPDATE`) | `test_service.py::test_ac01_*`, `test_ac03_*`, `test_funds_check_constraint_*`; `test_mcp_e2e.py::test_ac10_*` | Pass |
+| **REQ-05** | `service.py`: `reject_assistance_request`; `server.py`: `reject_assistance_request` | `test_service.py::test_ac02_rejection_leaves_funding_unchanged_and_is_terminal` | Pass |
+| **REQ-06** | `service.py`: `record_payment` (`committed -= amount`, `paid += amount`) | `test_service.py::test_ac01_*`, `test_ac05_*`; `test_concurrency.py::test_competing_approval_and_payment_on_same_request_succeed_once`; `test_mcp_e2e.py::test_ac10_*` | Pass |
+| **REQ-07** | `models.py`: `parse_usd_to_cents`, `format_cents_to_usd`, `BalanceSummary`, `FundSummary` | `test_service.py::test_exact_usd_parsing_and_formatting` (7 cases), `test_invalid_usd_strings_rejected` (16 cases) | Pass |
+| **REQ-08** | `db.py`: `WAL`, `busy_timeout=5000`, `immediate_transaction`, `funds` `CHECK` constraint; `service.py`: guarded `UPDATE` | `test_concurrency.py::test_ac04_competing_approvals_by_two_managers_cannot_overspend`, `test_five_way_competing_approvals_strictly_respect_fund_cap`, `test_competing_approval_and_payment_on_same_request_succeed_once`; `test_service.py::test_funds_check_constraint_*` | Pass |
+| **REQ-09** | `service.py`: explicit status checks + `WHERE status = ...` guards raising `InvalidStateTransitionError` | `test_service.py::test_ac02_*`, `test_ac05_*`; `test_mcp_e2e.py::test_ac10_*` | Pass |
+| **REQ-10** | `service.py`: `_resolve_caller` (`BONTERRA_STAFF_ID` -> `staff_users`), `_require_roles`; no identity args on tools | `test_service.py::test_ac08_missing_or_unknown_identity_rejected`, `test_ac08_prompt_injection_text_in_purpose_grants_no_permissions`; `test_mcp_e2e.py::test_mcp_stdio_auth_validation_and_cross_tenant_errors` | Pass |
+| **REQ-11** | `service.py`: `WHERE nonprofit_id = ?` on all queries, cross-tenant `NotFoundError` masking | `test_service.py::test_ac07_cross_nonprofit_isolation_masks_foreign_records`; `test_mcp_e2e.py::test_mcp_stdio_auth_validation_and_cross_tenant_errors` | Pass |
+| **REQ-12** | `db.py`: `reset_database`, `verify_database_ready`; `cli.py`: `reset_main`, `serve_main` | `test_service.py::test_ac09_verify_database_ready_rejects_uninitialized_db_without_creating_file`; `test_mcp_e2e.py::test_ac09_cli_serve_exits_nonzero_on_uninitialized_db` | Pass |
+| **REQ-13** | `server.py`: `MCPServer` (`mcp==2.3.0`), `ToolAnnotations`, `structured_output=True`, `_execute` -> `ToolError(JSON)`; `cli.py`: `stderr`-only logging | `test_mcp_e2e.py::test_ac10_mcp_stdio_discovery_lifecycle_and_annotations`, `test_mcp_stdio_auth_validation_and_cross_tenant_errors`, `test_ac09_cli_serve_exits_nonzero_on_uninitialized_db` | Pass |
 
 ---
 
