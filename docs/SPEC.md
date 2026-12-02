@@ -170,9 +170,7 @@ Domain and auth failures return an MCP tool result with `isError=True` and a JSO
 
 | ID | Scenario | Expected Outcome |
 | --- | --- | --- |
-| **AC-01** | **Happy Path (Brief Example):** `staff-cb-cw-1` creates `$300.00` request (`fund-cb-housing`, `$10,000.00`); `staff-cb-pm-1` approves; `staff-cb-fin-1` records payment; retrieve summary. | After create: `Pending`, `$10,000.00` available. After approve: `Approved`, `$300.00` committed, `$0.00` paid, `$9,700.00` available. After pay: `Paid`, `$0.00` committed, `$300.00` paid, `$9,700.00` available.
-
- |
+| **AC-01** | **Happy Path (Brief Example):** `staff-cb-cw-1` creates `$300.00` request (`fund-cb-housing`, `$10,000.00`); `staff-cb-pm-1` approves; `staff-cb-fin-1` records payment; retrieve summary. | After create: `Pending`, `$10,000.00` available. After approve: `Approved`, `$300.00` committed, `$0.00` paid, `$9,700.00` available. After pay: `Paid`, `$0.00` committed, `$300.00` paid, `$9,700.00` available. |
 | **AC-02** | **Rejection Flow:** `staff-cb-pm-1` rejects a `Pending` `$400.00` request. | Status becomes `Rejected`; fund balances remain unchanged; subsequent approve/pay fails with `INVALID_STATE_TRANSITION`. |
 | **AC-03** | **Insufficient Funds:** `staff-cb-pm-1` attempts to approve a `$1,000.01` request against `fund-cb-utilities` (`$1,000.00`). | Fails with `INSUFFICIENT_FUNDS`; request remains `Pending`; fund remains `$0.00` committed, `$1,000.00` available. |
 | **AC-04** | **Competing Approvals:** Two `$600.00` `Pending` requests on `fund-cb-utilities` (`$1,000.00`). `staff-cb-pm-1` and `staff-cb-pm-2` approve simultaneously via two DB connections synchronized on a threading barrier. | Exactly one succeeds (`Approved`, `$600.00` committed, `$400.00` available); the other fails with `INSUFFICIENT_FUNDS` and stays `Pending`. |
