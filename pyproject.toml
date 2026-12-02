@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling>=1.25,<2.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "emergency-assistance-mcp"
+version = "0.1.0"
+description = "Headless MCP server for nonprofit emergency assistance funding."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp==2.3.0",
+    "pydantic>=2.0,<3.0",
+]
+
+[project.scripts]
+bonterra-reset = "emergency_assistance.cli:reset_main"
+bonterra-serve = "emergency_assistance.cli:serve_main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9.0",
+    "ruff>=0.8,<1.0",
+    "basedpyright>=1.22,<2.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/emergency_assistance"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.basedpyright]
+pythonVersion = "3.11"
+typeCheckingMode = "standard"
+include = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
